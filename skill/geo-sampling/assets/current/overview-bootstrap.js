@@ -24,13 +24,14 @@
     if(size!==value.bytes||hash!==value.sha256)throw new Error('批次数量或校验值不符，已保留原数据。');
     return JSON.parse(new TextDecoder().decode(bytes));
   }
-  const metadata=(await request('batches')).items.filter(item=>['W01','W02'].includes(item.task_batch_code));
-  if(!metadata.length)throw new Error('未取得 W01 或 W02，原始历史未删除。');
+  const view=JSON.parse(document.getElementById('geo-view-config')?.textContent||'{}'),codes=view.batch_codes||['W01','W02'];
+  const metadata=(await request('batches')).items.filter(item=>codes.includes(item.task_batch_code));
+  if(!metadata.length)throw new Error('未取得所选批次，原始历史未删除。');
   const requested=new URL(location.href).searchParams.get('batch'),cache=new Map();
   async function load(item){if(!cache.has(item.id)){const bundle=await decode(await request('batches/'+encodeURIComponent(item.id)+'?overview=1&packed=1'));cache.set(item.id,{...item,bundle});}return cache.get(item.id);}
-  const current=await load(metadata.find(item=>item.id===requested)||metadata.find(item=>item.task_batch_code==='W02')||metadata[0]);
+  const current=await load(metadata.find(item=>item.id===requested)||metadata.find(item=>item.task_batch_code===(view.current_code||'W02'))||metadata[0]);
   document.getElementById('geo-data').textContent=JSON.stringify(current.bundle.data);
-  window.geoBatches={current,items:metadata,list:async()=>Promise.all(metadata.map(load)),load,
+  window.geoBatches={current,previousCode:view.previous_code===undefined?'W01':view.previous_code,items:metadata,list:async()=>Promise.all(metadata.map(load)),load,
     open(id){const url=new URL(location.href);url.searchParams.set('batch',id);if(!window.parent.geoWorkbenchNavigation?.open(window,url))location.href=url.href;}};
   window.ensureGeoSpreadsheet=()=>{if(window.XLSX)return window.XLSX;const script=document.createElement('script');script.textContent=new TextDecoder().decode(Uint8Array.from(atob(document.getElementById('sheetjs-data').textContent),c=>c.charCodeAt(0)));document.body.append(script);if(!window.XLSX)throw new Error('表格组件未载入。');return window.XLSX;};
   for(const program of [...document.querySelectorAll('script[type="application/x-geo-program"]')]){

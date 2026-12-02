@@ -128,6 +128,9 @@ def main():
 
 if __name__ == '__main__':
     import sys
+    if '--current' in sys.argv:
+        from current_workflow import current
+        raise SystemExit(current([x for x in sys.argv[1:] if x != '--current']))
     if '--legacy-diagnostics' not in sys.argv:
         print('旧版历史诊断入口，不能生成现行正式看板。请读取 skill/geo-sampling/SKILL.md。', file=sys.stderr)
         raise SystemExit(2)

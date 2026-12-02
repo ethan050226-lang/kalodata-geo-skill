@@ -7,6 +7,7 @@
 - 验收：[具体标准](skill/geo-sampling/references/acceptance.md)，未知、通过与未执行分开记录。
 
 ```sh
+python3 geo_run.py --current --plan <Agent私有执行计划.json> --workdir <Agent私有目录>
 node skill/geo-sampling/scripts/build-dashboard.cjs <私有目录/看板.html> <私有题库.json>
 node skill/geo-sampling/scripts/audit-bundle.cjs <私有批次.json> <私有目录/验收.json>
 node skill/geo-sampling/scripts/test-current.cjs
@@ -19,3 +20,5 @@ node skill/geo-sampling/scripts/test-current.cjs
 完整原文Excel包括已取得的错误、拒答、未知及用户排除记录，并保留状态；报错拒答Excel不是所有疑点的集合，题号待关联、负面评价、长度变化和未核实的内容问题不能直接放进去。报错拒答记录须是完整原文文件的同ID/版本子集；长原文分段并回读校验。没有完成拒答上下文检查时写未执行，不能把空表当全部正常。
 
 两份Excel运行：`node skill/geo-sampling/scripts/export-records.cjs <私有批次.json> <新私有目录> <授权国家列表> [私有报错拒答核查.json]`；导出后自动逐字段回读，包括长原文分段。
+
+Agent默认自己读取Answerbit已有回答后连续分析交付，不要求使用者提供SQLite或手动导入。现有历史与审核状态自动恢复，不能从源接口猜测。完整新版看板外观和功能保留；只移除用户指定的校验通过率。
