@@ -1,5 +1,5 @@
 """Agent-owned manual pull. No user-exported SQLite is a prerequisite."""
-import argparse, hashlib, json, os, shutil, subprocess, sys
+import argparse, hashlib, json, os, shutil, subprocess, sys, uuid
 from pathlib import Path
 from answerbit import operator_credentials, question_bank_url, load_bank, MARKETS
 from feishu_bank import fetch_bank
@@ -11,7 +11,10 @@ def current(argv=None):
     p.add_argument('--plan',type=Path,default=Path('.trial/current-plan.json'),help='Agent依据已确认任务维护的私有配置，不要求用户提供')
     p.add_argument('--workdir',type=Path,default=Path('.trial/current-run'))
     args=p.parse_args(argv); require(args.plan.is_file(),'Agent须先按当前对话写入国家、任务用途、来源ID范围及日期的私有执行计划；不能向用户索取SQLite')
-    plan=json.loads(args.plan.read_text()); key,brand=operator_credentials(); url=question_bank_url(key)
+    plan=json.loads(args.plan.read_text())
+    if not plan.get('request_id'):
+        plan['request_id']=str(uuid.uuid4());write_atomic(args.plan,json.dumps(plan,ensure_ascii=False).encode());os.chmod(args.plan,0o600)
+    key,brand=operator_credentials(); url=question_bank_url(key)
     require(url,'Agent应检查已有私有题库连接；缺少资源时报告具体连接缺项，不要求用户导出题库')
     args.workdir.mkdir(parents=True,exist_ok=True,mode=0o700); bank=args.workdir/'bank.xlsx';receipt=fetch_bank(url,bank)
     version,questions,prompts=load_bank(bank)
