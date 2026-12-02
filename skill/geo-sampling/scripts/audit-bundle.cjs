@@ -1,0 +1,16 @@
+const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const policy=require('./metric-policy'),api=require('./overview-data'),sha=x=>crypto.createHash('sha256').update(x).digest('hex');
+function audit(bundle){const data=bundle.data||bundle,records=data.answer_details?.records;assert(Array.isArray(records)&&records.length,'缺少完整回答版本；旧SQLite报表不能冒充当前批次。');assert(Array.isArray(data.rows));
+ const seen=new Set(),ctx=policy.create(data),key=r=>JSON.stringify([String(r.task),r.revision]);
+ for(const r of records){assert(typeof r.task==='string'&&typeof r.revision==='string');assert(!seen.has(key(r)),'同一回答版本重复');seen.add(key(r));assert.equal(typeof r.body,'string');assert.equal(sha(r.body),r.original_sha256,'原文指纹不符');assert.equal(typeof r.text,'string');if(r.question_sha256)assert.equal(sha(r.text),r.question_sha256);}
+ for(const row of data.rows){assert.equal(row.metric_version,policy.version,'计算版本与现行公式不一致');assert(seen.has(key({...row,revision:row.revision||ctx.geoPromptRecord(row,data).revision})),'统计行没有对应回答版本');}
+ for(const [id,r]of Object.entries(data.answer_reviews||{})){assert.equal(id,key(r));assert(['keep','exclude','restore'].includes(r.decision));assert(r.reason?.trim()&&r.actor?.trim()&&r.updated_at,'人工决定缺少来源');}
+ const selection={markets:data.presentation?.default_markets||[]},summary=api.summary(data,selection),activeIds=new Set(summary.rows.map(r=>key({...r,revision:r.revision||ctx.geoPromptRecord(r,data).revision})));
+ assert(summary.rows.every(r=>ctx.geoAnalysisRows([r],data).length===1));
+ for(const rank of [...summary.keywords,...summary.sections,...summary.articles]){assert.equal(rank.count,new Set(rank.records.map(key)).size);assert(rank.records.every(r=>activeIds.has(key(r))),'排行包含当前范围外或被排除的版本');}
+ const metrics=Object.fromEntries(['mention','first','voice','formal'].map(k=>{const m=summary[k];assert(m.value===null||Math.abs(m.value-m.hits/m.n*100)<1e-9);return [k,{hits:m.hits,n:m.n,unknown:m.unknown,value:m.value}];}));
+ for(const item of api.validation(data,selection))assert.equal(item.hits+item.anomaly+item.pending,item.n,'内部校验汇总不一致');
+ return {batch:data.batch?.task_batch_code,metricVersion:policy.version,archivedVersions:seen.size,activeRows:summary.rows.length,excludedVersions:records.filter(r=>!ctx.geoAnalysisRows([r],data).length).length,metrics,officialSections:summary.sections.length,keywords:summary.keywords.length,answerVersionsSha256:sha(JSON.stringify([...seen].sort())),independentSemanticReview:'not_executed_by_this_audit',websiteAcceptance:'not_executed_by_this_audit'};
+}
+if(require.main===module){const [input,output,baseline]=process.argv.slice(2);if(!input||!output)throw new Error('Usage: node audit-bundle.cjs private-input.json private-receipt.json [private-baseline.json]');const raw=fs.readFileSync(input),result=audit(JSON.parse(raw));if(baseline)assert.deepEqual(result,JSON.parse(fs.readFileSync(baseline)).result,'固定快照对账不同');const receipt={inputSha256:sha(raw),result,checkedAt:new Date().toISOString()};const temp=output+'.auditing';fs.writeFileSync(temp,JSON.stringify(receipt,null,2),{mode:0o600,flag:'wx'});fs.renameSync(temp,output);assert.equal(sha(fs.readFileSync(input)),receipt.inputSha256);console.log(JSON.stringify(result));}
+module.exports={audit};

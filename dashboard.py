@@ -703,4 +703,9 @@ def main(argv=None, *, status_callback=None):
 
 
 if __name__ == "__main__":
+    import sys
+    if '--legacy-diagnostics' not in sys.argv:
+        print('旧版历史诊断入口，不能生成现行正式看板。请读取 skill/geo-sampling/SKILL.md。', file=sys.stderr)
+        raise SystemExit(2)
+    sys.argv.remove('--legacy-diagnostics')
     sys.exit(main())

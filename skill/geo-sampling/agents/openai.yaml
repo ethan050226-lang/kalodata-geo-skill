@@ -1,2 +1,3 @@
 interface:
-  display_name: "GEO 采样 Skill / GEO Sampling Skill"
+  display_name: "GEO 看板与回答核查"
+  short_description: "沿用现行九项指标、五个入口及用户逐版本审核决定"
