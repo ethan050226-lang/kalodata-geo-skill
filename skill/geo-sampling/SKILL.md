@@ -106,3 +106,5 @@ description: 读取 Answerbit 已有回答，核对飞书题库与回答原文�
 导出使用 `node skill/geo-sampling/scripts/export-records.cjs <私有批次.json> <新的私有输出目录> <既有获准国家逗号列表> [逐条报错拒答核查.json]`。输出前在已鉴权环境取得授权范围内的数据；本地文件工具不提供身份认证，不替代原有后端鉴权。提供核查文件时每条绑定回答ID、版本、error/refusal、原句、依据和时间；程序只核对绑定，不冒充已执行语义核查。
 
 两份Excel运行：`node skill/geo-sampling/scripts/export-records.cjs <私有批次.json> <新私有目录> <授权国家列表> [私有报错拒答核查.json]`；导出后自动逐字段回读，包括长原文分段。
+
+两份Excel都按国家分工作表，问题、题号与完整原文放在前面；保留其余来源信息和版本。多国标签的同一独立回答可在相关国家页各出现一次，但范围页总数按回答ID＋版本去重，不把工作表行数相加作为总样本。
