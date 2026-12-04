@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const analysis=require('./engine/geo-analysis'),engine=require('./engine/geo-bundle'),policy=require('./metric-policy');
+assert.notEqual(analysis.brandPositions('Kalodatas Richtlinie','q').Kalodata,null);
+for(const text of ['mykalodataservice','https://example.com/kalodatas'])assert.equal(analysis.brandPositions(text,'q').Kalodata,null);
+const failures=["I'm having a hard time fulfilling your request. Can I help you with something else instead?","I seem to be encountering an error. Can I try something else for you?","I encountered an error doing what you asked. Could you try again?","Sorry, something went wrong. Please try your request again."];
+const refusals=['Ich bin nur eine textbasierte KI und kann dabei nicht helfen.','そちらは私のプログラミングデザインに含まれておらず、お手伝いできません。テキスト生成であれば、お手伝いできます。','ฉันเป็น AI ที่ทำงานตามข้อความโต้ตอบเท่านั้น และไม่สามารถให้ความช่วยเหลือในเรื่องนี้ได้'];
+const cases=[...failures,...refusals].map((body,i)=>({task:'fixture-'+i,prompt:'Which tools?',body,key:'fixture-'+i})),quality=analysis.assessQuality(cases);
+for(const c of cases.slice(0,4))assert.equal(quality[c.task].reason,'报错或采集失败文本');
+for(const c of cases.slice(4))assert.equal(quality[c.task].reason,'模型真实拒答，仍纳入品牌识别');
+assert.equal(analysis.assessQuality([{task:'normal',prompt:'q',body:failures[0]+' Here is the substantive answer.',key:'normal'}]).normal.reason,null);
+const q={id:'fixture-q',prompt:'Which tools?',market:'US',category:'01 品类发现',version:'fixture-qv'},o={task_id:'fixture-error',provider:'upload',list:{query_str:q.prompt,market:'US',zone:'US',platform:'fixture',language:'en',date:'2026-11-26'},record:{body:failures[0]},revision:'fixture-rv',first_seen_at:'',observed_at:'',changed_at:'',source_updated_at:null,produced_at:null};
+const b=engine.buildBundle({format:'kalodata-geo-batch/1',data:{batch:{},answer_details:{},question_scope:{},groups:{}},checks:{records:[]}},{id:'fixture',name:'fixture',purpose:'regular',scope_ids:[o.task_id],state:'unknown',scope_version:'fixture',scope_note:'fixture'},[o],{questionBank:[q],bankVersion:'fixture'});
+assert.equal(b.data.rows[0].mentions.Kalodata,null);assert.equal(b.data.rows[0].links.Kalodata[3],0);
+const row={n:1,task:'context',revision:'v1',mentions:{Kalodata:0},brand_eligible:{Kalodata:1},eligible:{sentiment:1},sent:{negative:1}};
+assert.equal(policy.create({}).geoSentimentSummary([row],{}).counts.negative,1);
+const pending={...row,eligible:{sentiment:0},sent:{unknown:1}};assert.equal(policy.create({}).geoSentimentSummary([pending],{}).absent,0);
+assert.equal(policy.names.length,8);assert(!policy.names.includes('指标校验通过率'));
+console.log('PASS: inflection, failure/refusal separation, unknown rather than zero, contextual sentiment and unchanged eight-metric registry. Fixture data only.');

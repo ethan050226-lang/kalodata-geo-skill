@@ -99,9 +99,9 @@ function geoMetricStats(rows,metric='mention',brand='Kalodata',data=D,brands=sel
 }
 function geoSentimentSummary(rows,data=D){
   const keys=['positive','negative','mixed','neutral'],counts=Object.fromEntries(keys.map(k=>[k,0]));
-  let n=0,mentioned=0,absent=0,unknown=0;
-  for(const r of geoAnalysisRows(rows,data)){const known=r.brand_eligible?.Kalodata===1,present=known&&r.mentions?.Kalodata===1;if(present)mentioned+=r.n;else if(known)absent+=r.n;if(present&&r.eligible?.sentiment){for(const k of keys)counts[k]+=r.sent[k]||0;n+=r.eligible.sentiment;}else if(present||!known)unknown+=r.n;}
-  return {keys,counts,n,mentioned,absent,unknown};
+  let n=0,mentioned=0,absent=0,unknown=0,refused=0;
+  for(const r of geoAnalysisRows(rows,data)){const known=r.brand_eligible?.Kalodata===1,present=known&&r.mentions?.Kalodata===1||r.eligible?.sentiment===1;if(present)mentioned+=r.n;else if(known&&!r.sent?.unknown){absent+=r.n;if(r.response_kind==='refusal')refused+=r.n;}if(present&&r.eligible?.sentiment){for(const k of keys)counts[k]+=r.sent[k]||0;n+=r.eligible.sentiment;}else if(present||!known||r.sent?.unknown)unknown+=r.n;}
+  return {keys,counts,n,mentioned,absent,unknown,refused};
 }
 function geoSentimentGroups(rows,data=D){
   return [{id:'unnamed',title:'未点名 Kalodata',named:false},{id:'named',title:'已点名 Kalodata',named:true},{id:'unknown',title:'原题待判断',named:null}]

@@ -321,16 +321,16 @@ function buildBundle(template, manifest, observations, options = {}) {
         const formal = Object.fromEntries([
             'Kalodata',
             'FastMoss'
-        ].map((brand)=>[
-                brand,
-                (0, _geometrics.citationState)(v.sources, brand, v.source_semantics)
-            ]));
+        ].map((brand)=>{
+            const state = (0, _geometrics.citationState)(v.sources, brand, v.source_semantics);
+            return [brand, collectionFailure ? {...state, determined:false, complete:false, hit:false, reason:'未取得可判定回答，正式引用状态未知'} : state];
+        }));
         const ownMentioned = position.mentions.Kalodata === 1 && position.brandEligible.Kalodata === 1;
         const sentimentConflict = position.mentionEligible === 1 && (ownMentioned ? platformSentiment === 'not_mentioned' : ![
             'not_mentioned',
             'unknown'
         ].includes(platformSentiment));
-        const sentiment = !ownMentioned ? position.mentionEligible ? 'not_mentioned' : 'unknown' : sentimentConflict || ![
+        const sentiment = !ownMentioned ? position.mentionEligible && !sentimentConflict ? 'not_mentioned' : 'unknown' : sentimentConflict || ![
             'positive',
             'negative',
             'mixed',
@@ -356,7 +356,7 @@ function buildBundle(template, manifest, observations, options = {}) {
         if (!eligible.mention) unknownReasons.mention = position.reason;
         if (!eligible.position) unknownReasons.position = position.reason;
         if (!eligible.citation) unknownReasons.citation = formal.Kalodata.reason;
-        if (ownMentioned && !eligible.sentiment) unknownReasons.sentiment = sentimentConflict ? '来源口碑标签与正文品牌识别冲突' : '未取得可判定的目标品牌口碑标签';
+        if ((ownMentioned || sentimentConflict) && !eligible.sentiment) unknownReasons.sentiment = sentimentConflict ? '来源口碑标签与正文品牌识别冲突' : '未取得可判定的目标品牌口碑标签';
         const original = {
             ...old,
             task: o.task_id,
@@ -387,6 +387,7 @@ function buildBundle(template, manifest, observations, options = {}) {
             sentiment_source: o.provider === 'answerbit' ? 'Answerbit.brand_reputation' : 'imported_original',
             ...answerKeywordFields(o, v, available),
             ...rec,
+            response_kind: collectionFailure ? 'incomplete' : qual.reason?.startsWith('模型真实拒答') ? 'refusal' : 'answer',
             status: available ? 'ok' : 'unknown',
             fetched_at: o.observed_at,
             sources: v.sources,
@@ -489,6 +490,7 @@ function buildBundle(template, manifest, observations, options = {}) {
             sent: {
                 [sentiment]: 1
             },
+            response_kind: original.response_kind,
             evidence_counts: {
                 formal: eligible.citation,
                 sentiment: eligible.sentiment,

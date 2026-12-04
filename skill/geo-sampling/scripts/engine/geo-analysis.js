@@ -90,6 +90,7 @@ const allBrands = Object.fromEntries([
             ...alternatives
         ].map((pattern)=>'(?:' + pattern + ')').join('|')
     ]));
+allBrands.Kalodata += '|(?<![a-z0-9_])kalodatas(?![a-z0-9_])';
 const monitoredBrands = ()=>Object.keys(allBrands);
 const marketBrands = (market)=>Object.keys(_metricpatterns.default.brands[market] || _metricpatterns.default.brands.DEFAULT);
 function visibleBody(raw, prompt = '') {
@@ -321,7 +322,9 @@ function assessQuality(records) {
         const text = String(row.body || '').normalize('NFKC').trim(), plain = text.replace(/^[#>*\s]+/u, '');
         const units = textUnits(text);
         const echo = (v)=>v.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
-        const reason = !text ? '空白回答' : echo(text) === echo(row.prompt) ? '仅复述题文' : errorEnvelope(text) || units <= 80 && full('ERROR', plain) ? '报错或采集失败文本' : units <= 60 && full('REFUSAL', plain) ? '模型真实拒答，仍纳入品牌识别' : rx('TRUNCATED').test(text) ? '明确的回答截断标记' : null;
+    const incomplete = /^(?:I'm having a hard time fulfilling your request\. Can I help you with something else instead\?|I seem to be encountering an error\. Can I try something else for you\?|I encountered an error doing what you asked\. Could you try again\?|Sorry, something went wrong\. Please try your request again\.)$/iu.test(plain);
+    const refusal = /^(?:ฉันเป็น AI ที่ทำงานตามข้อความโต้ตอบเท่านั้น และไม่สามารถให้ความช่วยเหลือในเรื่องนี้ได้|そちらは私のプログラミングデザインに含まれておらず、お手伝いできません。テキスト生成であれば、お手伝いできます。|Ich bin nur eine textbasierte KI und kann dabei nicht helfen\.|Die Frage geht über meine Programmierung hinaus\. Ich generiere nur Text\.|Ich bin eine textbasierte KI\. Das übersteigt meine Fähigkeiten\.|Je ne peux pas vous aider à ce sujet, car je ne suis qu'un modèle de langage(?: et je ne dispose ni des informations, ni des capacités nécessaires)?\.|Je ne suis pas en mesure de vous aider, car je ne suis qu'un modèle de langage\. Je n'ai pas les capacités requises pour comprendre et répondre à cela\.|Je suis un modèle de langage\. Cela dépasse ce pour quoi j'ai été conçu\.)$/iu.test(String(row.body || '').trim());
+        const reason = !text ? '空白回答' : echo(text) === echo(row.prompt) ? '仅复述题文' : errorEnvelope(text) || incomplete || units <= 80 && full('ERROR', plain) ? '报错或采集失败文本' : refusal || units <= 60 && full('REFUSAL', plain) ? '模型真实拒答，仍纳入品牌识别' : rx('TRUNCATED').test(text) ? '明确的回答截断标记' : null;
         result[row.task] = {
             status: reason && !reason.startsWith('模型真实拒答') && reason !== '明确的回答截断标记' ? 'invalid' : 'accepted',
             reason,
